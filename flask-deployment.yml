@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flask-app
+  namespace: staging
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: flask-app
+  template:
+    metadata:
+      labels:
+        app: flask-app
+    spec:
+      containers:
+        # -------------------------
+        # Main Flask app container
+        # -------------------------
+        - name: flask-app
+          image: vairavarumu/flask-mysql-upload-app:v13
+
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: "127.0.0.1"     # connect via proxy
+            - name: DB_USER
+              value: "bharathi"
+            - name: DB_PASSWORD
+              value: "mypassword"
+            - name: DB_NAME
+              value: "flaskdb"
+
+        # -------------------------
+        # Cloud SQL Auth Proxy sidecar
+        # -------------------------
+        - name: cloud-sql-proxy
+          image: gcr.io/cloudsql-docker/gce-proxy:1.33.0
+          command:
+            - "/cloud_sql_proxy"
+            - "-ip_address_types=PUBLIC"
+            - "-log_debug_stdout"
+            - "-instances=manifest-verve-472309-p6:us-central1:my-mysql=tcp:0.0.0.0:3306"
+            - "-credential_file=/secrets/cloudsql/service-account.json"  
+            
+
+          ports:
+            - containerPort: 3306
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+          volumeMounts:
+            - name: cloudsql-sa
+              mountPath: /secrets/cloudsql
+              readOnly: true
+
+      # -------------------------
+      # Volumes for service account key (from Secret)
+      # -------------------------
+      volumes:
+        - name: cloudsql-sa
+          secret:
+            secretName: cloudsql-sa-json
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flask-service
+  namespace: staging
+spec:
+  selector:
+    app: flask-app
+  type: NodePort
+  ports:
+    - port: 80
+      targetPort: 8080
+      nodePort: 31876
+
