@@ -1,24 +1,24 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: flask-app
+  name: fastapi-app
   namespace: staging
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: flask-app
+      app: fastapi-app
   template:
     metadata:
       labels:
-        app: flask-app
+        app: fastapi-app
     spec:
       containers:
         # -------------------------
-        # Main Flask app container
+        # Main Fastapi app container
         # -------------------------
-        - name: flask-app
-          image: vairavarumu/flask-mysql-upload-app:v13
+        - name: fastapi-app
+          image: vairavarumu/fastapi-mysql-app:v1
 
           ports:
             - containerPort: 8080
@@ -30,7 +30,7 @@ spec:
             - name: DB_PASSWORD
               value: "mypassword"
             - name: DB_NAME
-              value: "flaskdb"
+              value: "fast-api-db"
 
         # -------------------------
         # Cloud SQL Auth Proxy sidecar
@@ -71,14 +71,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: flask-service
+  name: fastapi-service
   namespace: staging
 spec:
   selector:
-    app: flask-app
+    app: fastapi-app
   type: NodePort
   ports:
     - port: 80
       targetPort: 8080
-      nodePort: 31876
+      nodePort: 31878
 
